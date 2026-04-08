@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+  VIEWER
+}
+
+enum Stage {
+  INTEREST
+  PROPOSAL
+  NEGOTIATION
+  SIGNATURE
+}
+
+enum ContractType {
+  CAAS
+  PER_GAME
+  CAPEX_LICENSE
+  OTHER
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  ONGOING
+  DONE
+}
+
+model User {
+  id                   String        @id @default(cuid())
+  name                 String
+  email                String        @unique
+  passwordHash         String
+  role                 Role          @default(USER)
+  seeAllOpportunities  Boolean       @default(false)
+  isActive             Boolean       @default(true)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  salesOpportunities   Opportunity[] @relation("SalesOwner")
+  csOpportunities      Opportunity[] @relation("CSOwner")
+  tasks                Task[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model Opportunity {
+  id                     String       @id @default(cuid())
+  name                   String
+  country                String?
+  logoUrl                String?
+  stage                  Stage        @default(INTEREST)
+  stageStep              Int          @default(1)
+  targetNextStageDate    DateTime?
+  targetSignatureDate    DateTime?
+  arr                    Decimal      @default(0) @db.Decimal(15, 2)
+  tcv                    Decimal      @default(0) @db.Decimal(15, 2)
+  contractDurationMonths Int?
+  contractType           ContractType?
+  notes                  String?      @db.Text
+  salesOwnerId           String?
+  csOwnerId              String?
+  mondayBoardUrl         String?
+  mondayGroupUrl         String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  salesOwner             User?        @relation("SalesOwner", fields: [salesOwnerId], references: [id], onDelete: SetNull)
+  csOwner                User?        @relation("CSOwner", fields: [csOwnerId], references: [id], onDelete: SetNull)
+  tasks                  Task[]
+
+  @@index([stage])
+  @@index([salesOwnerId])
+  @@index([csOwnerId])
+  @@map("opportunities")
+}
+
+model Task {
+  id            String     @id @default(cuid())
+  opportunityId String
+  taskName      String
+  status        TaskStatus @default(NOT_STARTED)
+  ownerId       String?
+  notes         String?    @db.Text
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  owner         User?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([opportunityId])
+  @@map("tasks")
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("login_attempts")
+}
